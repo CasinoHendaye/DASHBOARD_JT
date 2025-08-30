@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Empêche le zoom double-tap sur mobile -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
+  <title>JEUX TRADITIONNELS</title>
+  <meta name="robots" content="noindex,nofollow">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Firebase (compat CDN) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root{
+      --gold:#F6C453;
+      --gold-2:#DFAE2B;
+      --bg:#0d0d0d;
+      --text:#e7e5e4;
+    }
+    html,body{background:var(--bg); color:var(--text); -webkit-text-size-adjust:100%;}
+    body{
+      padding-left: max(1rem, env(safe-area-inset-left));
+      padding-right: max(1rem, env(safe-area-inset-right));
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+
+    .brand-title{ font-family:'Poppins', ui-sans-serif, system-ui; font-weight:600; letter-spacing:.2px; }
+
+    /* Tabs */
+    .tab-content { display: none; }
+    .tab-content:target { display: block; }
+    .tab-link { border-bottom: 2px solid transparent; transition: all 120ms ease; white-space: nowrap; }
+    .tab-link.active { color: rgb(250 204 21); border-bottom-color: rgb(234 179 8); }
+    .tabs-sticky { position: static; top:auto; z-index:1; border-bottom:1px solid rgba(234,179,8,.25); }
+    .tabs-scroll { overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; scroll-padding-left: 12px; }
+    .tabs-scroll::-webkit-scrollbar{height:6px}
+    .tabs-scroll::-webkit-scrollbar-thumb{background: rgba(234,179,8,.35); border-radius:6px}
+
+    /* Toast */
+    #toast {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: 24px; z-index: 50; display: none;
+      background: rgba(17, 24, 39, 0.95);
+      border: 1px solid rgb(239, 68, 68);
+      color: #fff; padding: 12px 16px; border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(239, 68, 68, 0.35);
+      font-weight: 600;
+    }
+
+    /* Dashboard box */
+    .manager-wrap {
+      border: 1px solid rgba(202,138,4,.7);
+      background: linear-gradient(180deg, #0a0a0a 0%, #111827 100%);
+      box-shadow: 0 10px 30px rgba(202,138,4,.12);
+      border-radius: 1rem; overflow: hidden;
+    }
+    .manager-banner {
+      background: linear-gradient(90deg, var(--gold) 0%, var(--gold-2) 50%, var(--gold) 100%);
+      color: #0b0b0b;
+    }
+
+    /* Chips blinds */
+    .chip {
+      border: 1px solid rgba(202,138,4,.5);
+      padding: .45rem .75rem; border-radius: 9999px;
+      color: rgb(250 204 21 / 0.9);
+      background: rgba(0,0,0,.4);
+      cursor: pointer; user-select:none; min-height: 40px; display:inline-flex; align-items:center;
+    }
+    .chip:hover { background: rgba(234,179,8,.1); }
+    .chip.active {
+      background: rgb(234,179,8);
+      color: #111827;
+      border-color: rgb(234,179,8);
+      box-shadow: 0 0 0 3px rgba(234,179,8,.25);
+      font-weight: 700;
+    }
+
+    .stale-badge{ font-size:.85rem; color:#f59e0b; opacity:.95; white-space:nowrap;}
+    .gold-dash{ color:#fcd34d; } /* tiret doré */
+
+    /* Boutons */
+    .action-btn{
+      border:1px solid rgba(234,179,8,.7);
+      background: rgba(234,179,8,.12);
+      color:#fcd34d;
+      padding:.55rem .9rem;
+      border-radius:.65rem;
+      font-weight:900; letter-spacing:.2px;
+      min-height: 44px;
+      transition: box-shadow 120ms ease, transform 120ms ease, background 120ms ease;
+    }
+    .action-btn:hover{ background: rgba(234,179,8,.2); }
+    .action-btn.blink { animation: pulseBlink 1s infinite; }
+    .action-btn.blink-red { animation: pulseRed 0.9s infinite; }
+
+    .close-btn{
+      border:1px solid rgba(239,68,68,.9);
+      background: rgba(239,68,68,.15);
+      color:#fecaca;
+      padding:.55rem .9rem;
+      border-radius:.65rem; font-weight:900; min-height:44px;
+      transition: background 120ms ease;
+    }
+    .close-btn:hover{ background: rgba(239,68,68,.28); }
+
+    .cancel-btn{
+      border:1px solid rgba(239,68,68,.95);
+      background: rgba(239,68,68,.35);
+      color:#fff; font-weight:900; box-shadow: 0 0 0 4px rgba(239,68,68,.25);
+      cursor:pointer;
+    }
+
+    @keyframes pulseBlink {
+      0%,100% { transform: none; box-shadow: 0 0 0 0 rgba(234,179,8,.0); }
+      50%     { transform: translateY(-1px); box-shadow: 0 0 0 6px rgba(234,179,8,.15); }
+    }
+    @keyframes pulseRed {
+      0%,100% { transform: none; box-shadow: 0 0 0 0 rgba(239,68,68,.0); }
+      50%     { transform: translateY(-1px); box-shadow: 0 0 0 8px rgba(239,68,68,.2); }
+    }
+
+    /* Timer badge */
+    .timer-chip {
+      padding: .35rem .7rem; border-radius: .6rem; font-weight: 800;
+      border: 1px solid transparent; min-width: 8rem; text-align:center; font-variant-numeric: tabular-nums;
+    }
+    .timer-green { color:#16a34a; border-color:#16a34a33; background:#16a34a14; }
+    .timer-orange{ color:#f59e0b; border-color:#f59e0b33; background:#f59e0b14; }
+    .timer-red   { color:#ef4444; border-color:#ef444433; background:#ef444414; }
+    .timer-red.blink { animation: pulseRed 1.1s infinite; }
+
+    /* Modal */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; z-index: 100; padding: 1rem; }
+    .modal-card { background: #0b0b0b; border: 1px solid rgba(234,179,8,.5); border-radius: 1rem; padding: 1.25rem; width: 92%; max-width: 520px; box-shadow: 0 20px 50px rgba(234,179,8,.12); text-align: center; }
+    .modal-title { color:#fcd34d; font-size: 1.2rem; font-weight: 800; }
+    .btn-gold   { background: rgba(234,179,8,.2); border:1px solid rgba(234,179,8,.7); color:#fcd34d; padding:.7rem 1rem; border-radius:.7rem; font-weight:800; min-height:44px; }
+    .btn-gold:hover { background: rgba(234,179,8,.3); }
+
+    /* Flash (ligne Dashboard) */
+    .flash-gold { position: relative; animation: flashGold 1.1s ease; }
+    @keyframes flashGold {
+      0%   { box-shadow: inset 0 0 0 0 rgba(234,179,8,0); background: transparent; }
+      40%  { box-shadow: inset 0 0 0 3px rgba(234,179,8,.55); background: rgba(234,179,8,.06); }
+      100% { box-shadow: inset 0 0 0 0 rgba(234,179,8,0); background: transparent; }
+    }
+
+    /* +/- compacts */
+    .btn-plusminus { width: 40px; height: 40px; display:flex; align-items:center; justify-content:center; border-radius: 9999px; font-size: 22px; font-weight: 800; color: #fff; user-select: none; -webkit-tap-highlight-color: transparent; }
+    input, select, textarea { font-size: 16px !important; }
+
+    @media (max-width:640px){ .card-soft { box-shadow: 0 6px 14px rgba(0,0,0,.25); } }
+
+    /* Layout compteurs - Tab A9 paysage : tout visible sans scroll */
+    .two-sides{ display:grid; grid-template-columns: 1fr; gap: 12px; }
+    .counter-grid{ display:grid; grid-template-columns: 1fr; gap: 8px; }
+
+    /* >>> Modif : ordre vertical en paysage (remplissage par colonnes) + 5 lignes fixes */
+    @media (orientation: landscape) and (min-width: 900px){
+      .two-sides{ grid-template-columns: 1fr 1fr; gap: 16px; }
+      .counter-grid{
+        grid-template-columns: repeat(2, minmax(0,1fr));
+        grid-template-rows: repeat(5, auto);
+        grid-auto-flow: column;
+        gap: 8px;
+      }
+    }
+
+    .counter-cell{ border:1px solid rgba(234,179,8,.35); border-radius:.7rem; padding:.5rem .55rem; background: rgba(0,0,0,.35); }
+    .counter-row{ display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+    .denom-left{ color:rgb(250 204 21 / 0.95); font-weight:700; font-size:.95rem; min-width:62px; text-align:left; white-space:nowrap; }
+    .pm-wrap{ display:flex; align-items:center; gap:.35rem; }
+    .qty-inp{ width: 54px; text-align:center; border:1px solid rgba(234,179,8,.45); border-radius:.6rem; padding:.3rem .2rem; background:#000; color:#f5f5f4; }
+
+    /* Grisé quand fermé */
+    .is-closed{ filter: grayscale(1); opacity:.6; position: relative; }
+    .is-closed *{ pointer-events:none !important; }
+    .is-closed [data-close]{ pointer-events:auto !important; position:relative; z-index:2; }
+
+    /* En-tête compact des tables : MAJ | Résultat (centré) | Clôture */
+    .table-head{ display:grid; grid-template-columns: auto 1fr auto; align-items:center; gap:.75rem; }
+    .title-cell{ text-align:center; justify-self:center; }
+    .under-result{ margin-top:.45rem; }
+  </style>
+</head>
+<body class="min-h-screen pt-4 md:p-6 text-yellow-200 bg-[var(--bg)]">
+  <script>
+    // Forcer le scroll en haut (même sur mobile)
+    window.history.scrollRestoration = "manual";
+    function scrollTopNow(){ setTimeout(()=>window.scrollTo({top:0,left:0,behavior:'instant'}),0); }
+    scrollTopNow();
+  </script>
+
+  <!-- En-tête -->
+  <div id="top-anchor" class="text-center mb-4 md:mb-8">
+    <h1 class="brand-title text-3xl md:text-4xl" style="color:var(--gold);">JEUX TRADITIONNELS</h1>
+    <div id="today-date" class="text-yellow-500 mt-1 text-sm md:text-base">--/--/----</div>
+  </div>
+
+  <!-- Onglets -->
+  <div class="tabs-sticky">
+    <div class="tabs-scroll">
+      <ul id="tabs" class="flex items-center gap-2 px-2 md:px-4 py-2">
+        <li><a href="#manager"   class="tab-link px-3 md:px-4 py-2 font-semibold text-yellow-300/80 hover:text-yellow-200 rounded-lg hover:bg-yellow-600/10">Global</a></li>
+        <li><a href="#blackjack" class="tab-link px-3 md:px-4 py-2 font-semibold text-yellow-300/80 hover:text-yellow-200 rounded-lg hover:bg-yellow-600/10">Black Jack</a></li>
+        <li><a href="#roulette"  class="tab-link px-3 md:px-4 py-2 font-semibold text-yellow-300/80 hover:text-yellow-200 rounded-lg hover:bg-yellow-600/10">Roulette</a></li>
+        <li><a href="#ultimate"  class="tab-link px-3 md:px-4 py-2 font-semibold text-yellow-300/80 hover:text-yellow-200 rounded-lg hover:bg-yellow-600/10">Ultimate</a></li>
+        <li><a href="#poker"     class="tab-link px-3 md:px-4 py-2 font-semibold text-yellow-300/80 hover:text-yellow-200 rounded-lg hover:bg-yellow-600/10">Poker</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="manager" class="tab-content">
+    <div class="manager-wrap mt-4 md:mt-6">
+      <div class="manager-banner px-3 md:px-6 py-3 flex items-center justify-between">
+        <h2 class="text-2xl md:text-3xl font-extrabold">TABLEAU DE BORD</h2>
+        <div class="flex items-center gap-3 md:gap-4">
+          <button id="btn-reset" class="px-4 py-2 rounded-lg bg-red-700 hover:bg-red-800 text-white font-semibold shadow">Reset</button>
+        </div>
+      </div>
+
+      <div class="p-3 md:p-6">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-yellow-700/70">
+              <th class="py-2">Table</th>
+              <th class="py-2">Résultat</th>
+              <th class="py-2">Drop</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="border-b border-yellow-700/40" id="row-bj">
+              <td>
+                <div class="flex flex-col">
+                  <span>Black Jack</span>
+                  <span id="stale-blackjack" class="stale-badge">—</span>
+                </div>
+              </td>
+              <td><span id="result-blackjack" class="text-yellow-300 gold-dash">—</span></td>
+              <td><span id="drop-blackjack"   class="text-yellow-300 gold-dash">—</span></td>
+            </tr>
+            <tr class="border-b border-yellow-700/40" id="row-ra">
+              <td>
+                <div class="flex flex-col">
+                  <span>Roulette</span>
+                  <span id="stale-roulette" class="stale-badge">—</span>
+                </div>
+              </td>
+              <td><span id="result-roulette" class="text-yellow-300 gold-dash">—</span></td>
+              <td><span id="drop-roulette"   class="text-yellow-300 gold-dash">—</span></td>
+            </tr>
+            <tr class="border-b border-yellow-700/40" id="row-uth">
+              <td>
+                <div class="flex flex-col">
+                  <span>Ultimate</span>
+                  <span id="stale-ultimate" class="stale-badge">—</span>
+                </div>
+              </td>
+              <td><span id="result-ultimate" class="text-yellow-300 gold-dash">—</span></td>
+              <td><span id="drop-ultimate"   class="text-yellow-300 gold-dash">—</span></td>
+            </tr>
+            <tr class="border-b border-yellow-700/40" id="row-tourn">
+              <td>
+                <div class="flex flex-col">
+                  <span>Tournois <span id="label-tourn-entries" class="text-current"></span></span>
+                  <span id="stale-tournament" class="stale-badge">—</span>
+                </div>
+              </td>
+              <td><span id="result-tournament" class="text-yellow-300 gold-dash">—</span></td>
+              <td><span class="text-yellow-300 gold-dash">—</span></td>
+            </tr>
+            <tr class="border-b border-yellow-700/40" id="row-thp1">
+              <td>
+                <div class="flex flex-col">
+                  <span>THP 1 (<span id="mgr-blinds-cash1">/</span>)</span>
+                  <span id="stale-cash1" class="stale-badge">—</span>
+                </div>
+              </td>
+              <td><span id="result-cash1" class="text-yellow-300 gold-dash">—</span></td>
+              <td><span class="text-yellow-300 gold-dash">—</span></td>
+            </tr>
+            <tr id="row-thp2">
+              <td>
+                <div class="flex flex-col">
+                  <span>THP 2 (<span id="mgr-blinds-cash2">/</span>)</span>
+                  <span id="stale-cash2" class="stale-badge">—</span>
+                </div>
+              </td>
+              <td><span id="result-cash2" class="text-yellow-300 gold-dash">—</span></td>
+              <td><span class="text-yellow-300 gold-dash">—</span></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="bg-gradient-to-b from-black to-gray-900 border border-yellow-600 rounded-xl p-4 md:p-6 mt-4 md:mt-6 text-center shadow shadow-yellow-800/30">
+          <h3 class="text-xl md:text-2xl font-bold" style="color:var(--gold);">Résultat Global</h3>
+          <p class="text-base md:text-lg">Résultat Total : <span id="result-total" class="font-bold text-yellow-300">0 €</span></p>
+          <p class="text-base md:text-lg">Drop Total : <span id="drop-total" class="font-bold text-yellow-300">0 €</span></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BLACK JACK -->
+  <div id="blackjack" class="tab-content">
+    <div id="panel-blackjack" class="bg-gradient-to-b from-black to-gray-900 border border-yellow-600 rounded-2xl p-4 md:p-6 shadow-lg shadow-yellow-800/30 card-soft mt-4">
+      <div class="table-head mb-2">
+        <div class="flex items-center gap-2">
+          <button class="action-btn" data-confirm="blackjack" title="Notifier Global que les infos sont à jour">MAJ</button>
+        </div>
+        <div class="title-cell">
+          <div class="flex items-center justify-center gap-2">
+            <button class="toggle-eye p-2 rounded hover:bg-yellow-600/10" data-target="total-balance-blackjack" aria-label="Masquer/Afficher résultat">
+              <svg class="w-6 h-6 text-yellow-400 eye-on hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="w-6 h-6 text-yellow-400 eye-off" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/></svg>
+            </button>
+            <span class="text-2xl md:text-3xl font-extrabold" id="total-balance-blackjack" hidden>0 €</span>
+          </div>
+          <div class="under-result">
+            <span id="timer-blackjack" class="timer-chip">—</span>
+          </div>
+        </div>
+        <div class="flex justify-end">
+          <button class="close-btn" data-close="blackjack">Clôturer</button>
+        </div>
+      </div>
+
+      <div class="two-sides">
+        <div>
+          <h3 class="uppercase tracking-wide mb-2 text-yellow-200 font-extrabold text-lg md:text-xl text-center">BILLETS</h3>
+          <div id="billets-blackjack" class="counter-grid"></div>
+        </div>
+        <div>
+          <h3 class="uppercase tracking-wide mb-2 text-yellow-200 font-extrabold text-lg md:text-xl text-center">JETONS</h3>
+          <div id="jetons-blackjack" class="counter-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROULETTE -->
+  <div id="roulette" class="tab-content">
+    <div id="panel-roulette" class="bg-gradient-to-b from-black to-gray-900 border border-yellow-600 rounded-2xl p-4 md:p-6 shadow-lg shadow-yellow-800/30 card-soft mt-4">
+      <div class="table-head mb-2">
+        <div class="flex items-center gap-2">
+          <button class="action-btn" data-confirm="roulette">MAJ</button>
+        </div>
+        <div class="title-cell">
+          <div class="flex items-center justify-center gap-2">
+            <button class="toggle-eye p-2 rounded hover:bg-yellow-600/10" data-target="total-balance-roulette" aria-label="Masquer/Afficher résultat">
+              <svg class="w-6 h-6 text-yellow-400 eye-on hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="w-6 h-6 text-yellow-400 eye-off" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/></svg>
+            </button>
+            <span class="text-2xl md:text-3xl font-extrabold" id="total-balance-roulette" hidden>0 €</span>
+          </div>
+          <div class="under-result">
+            <span id="timer-roulette" class="timer-chip">—</span>
+          </div>
+        </div>
+        <div class="flex justify-end">
+          <button class="close-btn" data-close="roulette">Clôturer</button>
+        </div>
+      </div>
+
+      <div class="two-sides">
+        <div>
+          <h3 class="uppercase tracking-wide mb-2 text-yellow-200 font-extrabold text-lg md:text-xl text-center">BILLETS</h3>
+          <div id="billets-roulette" class="counter-grid"></div>
+        </div>
+        <div>
+          <h3 class="uppercase tracking-wide mb-2 text-yellow-200 font-extrabold text-lg md:text-xl text-center">JETONS</h3>
+          <div id="jetons-roulette" class="counter-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ULTIMATE -->
+  <div id="ultimate" class="tab-content">
+    <div id="panel-ultimate" class="bg-gradient-to-b from-black to-gray-900 border border-yellow-600 rounded-2xl p-4 md:p-6 shadow-lg shadow-yellow-800/30 card-soft mt-4">
+      <div class="table-head mb-2">
+        <div class="flex items-center gap-2">
+          <button class="action-btn" data-confirm="ultimate">MAJ</button>
+        </div>
+        <div class="title-cell">
+          <div class="flex items-center justify-center gap-2">
+            <button class="toggle-eye p-2 rounded hover:bg-yellow-600/10" data-target="total-balance-ultimate" aria-label="Masquer/Afficher résultat">
+              <svg class="w-6 h-6 text-yellow-400 eye-on hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="w-6 h-6 text-yellow-400 eye-off" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/></svg>
+            </button>
+            <span class="text-2xl md:text-3xl font-extrabold" id="total-balance-ultimate" hidden>0 €</span>
+          </div>
+          <div class="under-result">
+            <span id="timer-ultimate" class="timer-chip">—</span>
+          </div>
+        </div>
+        <div class="flex justify-end">
+          <button class="close-btn" data-close="ultimate">Clôturer</button>
+        </div>
+      </div>
+
+      <div class="two-sides">
+        <div>
+          <h3 class="uppercase tracking-wide mb-2 text-yellow-200 font-extrabold text-lg md:text-xl text-center">BILLETS</h3>
+          <div id="billets-ultimate" class="counter-grid"></div>
+        </div>
+        <div>
+          <h3 class="uppercase tracking-wide mb-2 text-yellow-200 font-extrabold text-lg md:text-xl text-center">JETONS</h3>
+          <div id="jetons-ultimate" class="counter-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POKER -->
+  <div id="poker" class="tab-content">
+    <div class="bg-gradient-to-b from-black to-gray-900 border border-yellow-600 rounded-2xl p-4 md:p-6 card-soft mt-4">
+      <h2 class="text-2xl md:text-3xl font-bold mb-4" style="color:var(--gold);">Poker</h2>
+
+      <!-- Tournois -->
+      <div id="panel-tournament" class="mb-6 md:mb-8 p-4 rounded-xl border border-yellow-700/60">
+        <div class="flex items-center gap-3 mb-3">
+          <h3 class="text-xl font-bold text-yellow-300 mr-auto">Tournois</h3>
+          <button id="tournament-close" class="close-btn" data-close="tournament">Clôturer</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+          <div class="flex items-center gap-3">
+            <label for="tournament-pbj" class="w-40 text-yellow-300">4% PBJ (€)</label>
+            <input id="tournament-pbj" type="number" inputmode="decimal" value="0" class="w-40 text-center border border-yellow-600/60 rounded-lg p-2 bg-black text-yellow-200" />
+          </div>
+          <div class="flex items-center gap-3">
+            <label for="tournament-entries" class="w-40 text-yellow-300">Entrées</label>
+            <input id="tournament-entries" type="number" inputmode="numeric" value="0" class="w-32 text-center border border-yellow-600/60 rounded-lg p-2 bg-black text-yellow-200" />
+          </div>
+        </div>
+      </div>
+
+      <div class="my-6 h-px bg-yellow-700/40"></div>
+
+      <!-- THP (Cash Games) -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- THP 1 -->
+        <div id="panel-cash1" class="p-4 rounded-xl border border-yellow-700/60 bg-black/40">
+          <div class="flex items-center gap-3 mb-4">
+            <h3 class="text-xl font-bold text-yellow-300 mr-auto">THP 1</h3>
+            <button id="cash1-reset-maj" class="px-3 py-2 text-sm bg-gray-700 hover:bg-gray-800 text-white font-semibold rounded-lg min-h-[44px]">RESET MAJ</button>
+            <button id="cash1-paste" class="px-3 py-2 text-sm bg-yellow-600 hover:bg-yellow-700 text-black font-semibold rounded-lg min-h-[44px]">MAJ</button>
+            <button class="close-btn" data-close="cash1">Clôturer</button>
+          </div>
+          <div class="grid grid-cols-1 gap-3">
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Résultat</label><span id="cash1-result-display" class="font-extrabold">0 €</span></div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Dernière mise à jour</label><span id="cash1-last" class="font-bold"></span></div>
+            <div class="flex items-center gap-3">
+              <label class="w-44 text-yellow-300">Blinds</label>
+              <div id="cash1-blinds" class="flex flex-wrap gap-2">
+                <span class="chip" data-value="1/2€">1/2€</span><span class="chip" data-value="2/2€">2/2€</span><span class="chip" data-value="2/4€">2/4€</span><span class="chip" data-value="5/5€">5/5€</span><span class="chip" data-value="5/10€">5/10€</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Taux horaire</label><span id="cash1-hourly" class="font-bold">—</span></div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Heure début</label><input id="cash1-start" type="time" class="w-40 text-center border border-yellow-600/60 rounded-lg p-2 bg-black text-yellow-200"/></div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Nb Mains jouées</label><span id="cash1-count" class="font-bold">0</span></div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Pot moyen</label><span id="cash1-avg-pot" class="font-bold">0 €</span></div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Taille moyenne</label><span id="cash1-avg-rake" class="font-bold">0 €</span></div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Pot max</label><span id="cash1-max-pot" class="font-bold">0 €</span></div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Erreurs (−)</label><input id="cash1-error" type="number" inputmode="decimal" value="0" class="w-32 text-center border border-yellow-600/60 rounded-lg p-2 bg-black text-yellow-200"/><span class="text-yellow-400 text-sm">= <span id="cash1-error-eur">0 €</span></span></div>
+          </div>
+        </div>
+
+        <!-- THP 2 -->
+        <div id="panel-cash2" class="p-4 rounded-xl border border-yellow-700/60 bg-black/40">
+          <div class="flex items-center gap-3 mb-4">
+            <h3 class="text-xl font-bold text-yellow-300 mr-auto">THP 2</h3>
+            <button id="cash2-reset-maj" class="px-3 py-2 text-sm bg-gray-700 hover:bg-gray-800 text-white font-semibold rounded-lg min-h-[44px]">RESET MAJ</button>
+            <button id="cash2-paste" class="px-3 py-2 text-sm bg-yellow-600 hover:bg-yellow-700 text-black font-semibold rounded-lg min-h-[44px]">MAJ</button>
+            <button class="close-btn" data-close="cash2">Clôturer</button>
+          </div>
+          <div class="grid grid-cols-1 gap-3">
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Résultat</label><span id="cash2-result-display" class="font-extrabold">0 €</span></div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Dernière mise à jour</label><span id="cash2-last" class="font-bold"></span></div>
+            <div class="flex items-center gap-3">
+              <label class="w-44 text-yellow-300">Blinds</label>
+              <div id="cash2-blinds" class="flex flex-wrap gap-2">
+                <span class="chip" data-value="1/2€">1/2€</span><span class="chip" data-value="2/2€">2/2€</span><span class="chip" data-value="2/4€">2/4€</span><span class="chip" data-value="5/5€">5/5€</span><span class="chip" data-value="5/10€">5/10€</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Taux horaire</label><span id="cash2-hourly" class="font-bold">—</span></div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Heure début</label><input id="cash2-start" type="time" class="w-40 text-center border border-yellow-600/60 rounded-lg p-2 bg-black text-yellow-200"/></div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Nb Mains jouées</label><span id="cash2-count" class="font-bold">0</span></div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Pot moyen</label><span id="cash2-avg-pot" class="font-bold">0 €</span></div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Taille moyenne</label><span id="cash2-avg-rake" class="font-bold">0 €</span></div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Pot max</label><span id="cash2-max-pot" class="font-bold">0 €</span></div>
+            <div class="flex items-center gap-3"><label class="w-44 text-yellow-300">Erreurs (−)</label><input id="cash2-error" type="number" inputmode="decimal" value="0" class="w-32 text-center border border-yellow-600/60 rounded-lg p-2 bg-black text-yellow-200"/><span class="text-yellow-400 text-sm">= <span id="cash2-error-eur">0 €</span></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal (rappel 30 min) -->
+  <div id="modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-title">Mise à jour jetons demandée</div>
+      <div class="modal-text mt-2">La table <span id="modal-table-name" class="font-bold text-yellow-300">—</span> n’a pas été mise à jour depuis 30 minutes.</div>
+      <div class="flex items-center justify-center gap-3 mt-5">
+        <button id="modal-close" class="btn-gold">D'accord</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast">Remise à zéro effectuée</div>
+
+  <script>
+    /* =========================
+       Firebase (config à remplir)
+       ========================= */
+    const firebaseConfig = {
+      apiKey: "AIzaSyBVmJLIn5X0ed2DZuvAPN8DVa1M4iyZK5k",
+      authDomain: "dashboard-jt-hendaye.firebaseapp.com",
+      projectId: "dashboard-jt-hendaye",
+      storageBucket: "dashboard-jt-hendaye.firebasestorage.app",
+      messagingSenderId: "1038873096914",
+      appId: "1:1038873096914:web:c2f32902112f89c961730b",
+      measurementId: "G-YJ74PT6GZT"
+    };
+
+    let db = null;
+    try{
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.firestore();
+    }catch(e){
+      console.warn('Firebase non initialisé. La synchro temps réel sera désactivée.');
+    }
+
+    // Collections / docs
+    const colTables = ()=> db?.collection('jt_tables');        // docs: blackjack, roulette, ultimate
+    const colCash   = ()=> db?.collection('jt_cash');          // docs: cash1, cash2
+    const docTourn  = ()=> db?.collection('jt_meta')?.doc('tournament');
+
+    // Drapeaux anti-boucles
+    const applyingRemote = { blackjack:false, roulette:false, ultimate:false, cash1:false, cash2:false, tourn:false };
+
+    // Création si manquant
+    async function ensureDocs(){
+      if(!db) return;
+      const defaultsTable = { billets:Array(7).fill(0), jetons:Array(10).fill(0), hasActivity:false, lastConfirmAt:null, closed:false, closedOverride:null, closedAt:null, confirmedResult:null, activated:false };
+      for (const t of ['blackjack','roulette','ultimate']){
+        const ref = colTables().doc(t); const snap = await ref.get();
+        if(!snap.exists) await ref.set(defaultsTable);
+      }
+      const cashDefaults = { rakes:[], error:0, start:"", blinds:"", lastPasteAt:null, closed:false, closedOverride:null, closedAt:null, activated:false };
+      for (const c of ['cash1','cash2']){
+        const ref = colCash().doc(c); const s = await ref.get();
+        if(!s.exists) await ref.set(cashDefaults);
+      }
+      const tr = await docTourn().get();
+      if(!tr.exists) await docTourn().set({ pbj:0, entries:0, closed:false, closedAt:null, activated:false });
+    }
+
+    /* ============== UI utils ============== */
+    (function setExploitationDate(){
+      const now = new Date();
+      const show = new Date(now);
+      if (now.getHours() < 6) { show.setDate(show.getDate() - 1); }
+      document.getElementById('today-date').textContent = show.toLocaleDateString('fr-FR');
+    })();
+
+    function setActiveTabFromHash(){
+      document.querySelectorAll('.tab-link').forEach(a => a.classList.remove('active'));
+      const current = document.querySelector(`.tab-link[href="${location.hash}"]`);
+      if(current) current.classList.add('active');
+      scrollTopNow();
+    }
+    window.addEventListener('hashchange', setActiveTabFromHash);
+    window.addEventListener('DOMContentLoaded', setActiveTabFromHash);
+    window.addEventListener('orientationchange', ()=> setTimeout(scrollTopNow, 50));
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.tab-link').forEach(a=>{
+        a.addEventListener('click', (e)=>{
+          const href = a.getAttribute('href') || '';
+          if(href.startsWith('#')){
+            e.preventDefault();
+            location.hash = href;
+            scrollTopNow();
+          }
+        });
+      });
+    });
+
+    // Format monétaire
+    const EURO  = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }); // décimales autorisées
+    const EURO0 = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits:0, minimumFractionDigits:0 });
+
+    const denomBillets = [5,10,20,50,100,200,500];
+    const denomJetons  = [0.5,1,2,5,10,20,50,100,200,1000];
+
+    // États locaux
+    const tableState = { blackjack:{hasActivity:false}, roulette:{hasActivity:false}, ultimate:{hasActivity:false} };
+    const lastConfirmTimes = { blackjack:null, roulette:null, ultimate:null };
+    const lastModalAtMin   = { blackjack:null, roulette:null, ultimate:null };
+    const lastPasteTimes   = { cash1:null, cash2:null };
+
+    const closedState    = { blackjack:false, roulette:false, ultimate:false, cash1:false, cash2:false, tournament:false };
+    const closedOverride = { blackjack:null,  roulette:null,  ultimate:null,  cash1:null,  cash2:null  };
+    const closedAt       = { blackjack:null,  roulette:null,  ultimate:null,  cash1:null,  cash2:null, tournament:null  };
+    const confirmedResult= { blackjack:null,  roulette:null,  ultimate:null };
+
+    // Activations (gating des valeurs dashboard après reset)
+    const activated = { blackjack:false, roulette:false, ultimate:false };
+    const cashActivated = { cash1:false, cash2:false };
+    let tournActivated = false;
+
+    // Cibles dashboard
+    const staleTargets = {
+      blackjack: document.getElementById('stale-blackjack'),
+      roulette:  document.getElementById('stale-roulette'),
+      ultimate:  document.getElementById('stale-ultimate'),
+      cash1:     document.getElementById('stale-cash1'),
+      cash2:     document.getElementById('stale-cash2'),
+      tournament:document.getElementById('stale-tournament')
+    };
+    const timerBadges = {
+      blackjack: document.getElementById('timer-blackjack'),
+      roulette:  document.getElementById('timer-roulette'),
+      ultimate:  document.getElementById('timer-ultimate')
+    };
+    const confirmButtons = {
+      blackjack: document.querySelector('[data-confirm="blackjack"]'),
+      roulette:  document.querySelector('[data-confirm="roulette"]'),
+      ultimate:  document.querySelector('[data-confirm="ultimate"]')
+    };
+    const managerRows = {
+      blackjack: document.getElementById('row-bj'),
+      roulette:  document.getElementById('row-ra'),
+      ultimate:  document.getElementById('row-uth'),
+      tournament:document.getElementById('row-tourn'),
+      cash1:     document.getElementById('row-thp1'),
+      cash2:     document.getElementById('row-thp2')
+    };
+
+    // Helpers HTML pour compteurs
+    function cellHTML(denom, idBase){
+      return `
+        <div class="counter-cell">
+          <div class="counter-row">
+            <div class="denom-left">${denom.toString().replace('.', ',')} €</div>
+            <div class="pm-wrap">
+              <button class="btn-plusminus bg-red-600 hover:bg-red-700" data-action="minus" data-target="${idBase}">−</button>
+              <input id="${idBase}" type="number" inputmode="numeric" value="0" class="qty-inp"/>
+              <button class="btn-plusminus bg-green-600 hover:bg-green-700" data-action="plus" data-target="${idBase}">+</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCounters(prefix){
+      const wrapBillets = document.getElementById(`billets-${prefix}`);
+      const wrapJetons  = document.getElementById(`jetons-${prefix}`);
+      if(!wrapBillets || !wrapJetons) return;
+
+      wrapBillets.innerHTML = denomBillets.map((d,i)=>cellHTML(d, `${prefix}-b-${i}`)).join('');
+      wrapJetons.innerHTML  = denomJetons .map((d,i)=>cellHTML(d, `${prefix}-j-${i}`)).join('');
+
+      document.querySelectorAll(`[data-target^="${prefix}-"]`).forEach(btn=>{
+        btn.addEventListener('click', (e)=>{
+          const t = e.currentTarget.getAttribute('data-target');
+          const action = e.currentTarget.getAttribute('data-action');
+          const input = document.getElementById(t);
+          let v = parseInt(input.value || '0', 10); if(isNaN(v)) v = 0;
+          if(action==='plus') v++;
+          if(action==='minus'){
+            const isBillet = t.includes('-b-');
+            if(isBillet){ if(v>0) v--; } else { v--; }
+          }
+          input.value = v;
+          compute(prefix, {save:true});
+        });
+      });
+
+      document.querySelectorAll(`#${wrapBillets.id} input, #${wrapJetons.id} input`).forEach(inp=>{
+        inp.addEventListener('input', ()=> compute(prefix, {save:true}));
+      });
+
+      compute(prefix, {save:false});
+    }
+
+    function allZero(prefix){
+      let allZ = true;
+      denomBillets.forEach((d,i)=>{ const qty = parseInt(document.getElementById(`${prefix}-b-${i}`)?.value || '0', 10) || 0; if(qty !== 0) allZ = false; });
+      denomJetons .forEach((d,i)=>{ const qty = parseInt(document.getElementById(`${prefix}-j-${i}`)?.value || '0', 10) || 0; if(qty !== 0) allZ = false; });
+      return allZ;
+    }
+    function setResultColorSpan(el, value){
+      if(!el) return;
+      if(typeof value === 'number'){ el.className = value >= 0 ? 'text-green-400' : 'text-red-400'; }
+      else{ el.className = 'text-yellow-300'; }
+    }
+    function fmtHour(d){ if(!(d instanceof Date)) return '—'; const h=String(d.getHours()).padStart(2,'0'); const m=String(d.getMinutes()).padStart(2,'0'); return `${h}h${m}`; }
+    function parseEuro(text){ return parseFloat((text||'0').toString().replace(/[^0-9,-]/g,'').replace(',','.')) || 0; }
+
+    async function saveTableToCloud(prefix){
+      if(!db || applyingRemote[prefix]) return;
+      const billets = denomBillets.map((d,i)=> parseInt(document.getElementById(`${prefix}-b-${i}`)?.value || '0', 10) || 0);
+      const jetons  = denomJetons .map((d,i)=> parseInt(document.getElementById(`${prefix}-j-${i}`)?.value || '0', 10) || 0);
+      await colTables().doc(prefix).set({ billets, jetons, hasActivity: !allZero(prefix) }, { merge:true });
+    }
+
+    function updateManagerTotals(){
+      // Additionne uniquement les valeurs numériques (les "—" ne comptent pas)
+      const ids = ['result-blackjack','result-roulette','result-ultimate','result-tournament','result-cash1','result-cash2'];
+      const dropIds = ['drop-blackjack','drop-roulette','drop-ultimate'];
+      let resultSum = 0, dropSum = 0;
+
+      ids.forEach(id => resultSum += parseEuro(document.getElementById(id)?.textContent));
+      dropIds.forEach(id => dropSum   += parseEuro(document.getElementById(id)?.textContent));
+
+      const dropTotalEl = document.getElementById('drop-total');
+      const resultTotalEl = document.getElementById('result-total');
+      if(dropTotalEl)  dropTotalEl.textContent  = EURO0.format(Math.trunc(dropSum));
+      if(resultTotalEl){
+        resultTotalEl.textContent = EURO0.format(Math.trunc(resultSum));
+        resultTotalEl.className   = `font-bold ${resultSum>=0 ? 'text-green-400' : 'text-red-400'}`;
+      }
+    }
+
+    // ------- Timers & stales -------
+    function minsSince(d){ if(!d) return null; const ms = Date.now() - d.getTime(); return Math.floor(ms/60000); }
+    function humanSince(d){
+      if(!d) return '<1 min';
+      const ms = Date.now() - d.getTime();
+      if(ms < 60000) return '<1 min';
+      const m = Math.floor(ms/60000);
+      if(m < 60) return `${m} min`;
+      const h = Math.floor(m/60);
+      const mm = m % 60;
+      return `${h} h ${mm} min`;
+    }
+
+    function refreshManagerStales(){
+      ['blackjack','roulette','ultimate'].forEach(k=>{
+        if(!staleTargets[k]) return;
+        if(closedState[k]){ staleTargets[k].textContent = `Fermée (${fmtHour(closedAt[k])})`; return; }
+        if(!tableState[k].hasActivity){ staleTargets[k].textContent = '—'; }
+        else{ staleTargets[k].textContent = lastConfirmTimes[k] ? `il y a ${humanSince(lastConfirmTimes[k])}` : '—'; }
+      });
+      if(staleTargets.cash1){
+        staleTargets.cash1.textContent = closedState.cash1 ? `Fermée (${fmtHour(closedAt.cash1)})` : (lastPasteTimes.cash1 ? `il y a ${humanSince(lastPasteTimes.cash1)}` : '—');
+      }
+      if(staleTargets.cash2){
+        staleTargets.cash2.textContent = closedState.cash2 ? `Fermée (${fmtHour(closedAt.cash2)})` : (lastPasteTimes.cash2 ? `il y a ${humanSince(lastPasteTimes.cash2)}` : '—');
+      }
+      if(staleTargets.tournament){
+        staleTargets.tournament.textContent = closedState.tournament ? `Fermée (${fmtHour(closedAt.tournament)})` : '—';
+      }
+    }
+
+    const TH_GREEN=15, TH_ORANGE=25, TH_RED=30;
+
+    const modal = document.getElementById('modal');
+    const modalTableName = document.getElementById('modal-table-name');
+    const modalClose = document.getElementById('modal-close');
+    modalClose.addEventListener('click', ()=> modal.style.display='none');
+
+    function activeKey(){ const h=(location.hash||'').replace('#',''); return ['blackjack','roulette','ultimate','poker','manager'].includes(h)?h:'manager'; }
+    function openModal(tableKey, label){
+      if (activeKey() !== tableKey) return;
+      if (closedState[tableKey]) return;
+      modalTableName.textContent = label;
+      modal.style.display = 'flex';
+    }
+
+    function setTimerUI(tableKey, label){
+      const badge = timerBadges[tableKey];
+      const btn = confirmButtons[tableKey];
+      if(!badge || !btn) return;
+      badge.className = 'timer-chip';
+      btn.classList.remove('blink','blink-red');
+
+      if(closedState[tableKey]){
+        badge.textContent = 'FERMEE';
+        const panel = panelByKey[tableKey];
+        if(panel){
+          const closeBtn = panel.querySelector(`[data-close="${tableKey}"]`);
+          if(closeBtn){ closeBtn.classList.add('cancel-btn'); }
+        }
+        return;
+      }
+      if(!tableState[tableKey].hasActivity){ badge.textContent = '—'; return; }
+
+      const mins = minsSince(lastConfirmTimes[tableKey]);
+      if(mins === null){ badge.textContent = '—'; return; }
+      badge.textContent = humanSince(lastConfirmTimes[tableKey]);
+
+      if(mins <= TH_GREEN){ badge.classList.add('timer-green'); }
+      else if(mins <= TH_ORANGE){ badge.classList.add('timer-orange'); btn.classList.add('blink'); }
+      else if(mins < TH_RED){ badge.classList.add('timer-red','blink'); btn.classList.add('blink-red'); }
+      else{
+        badge.classList.add('timer-red','blink'); btn.classList.add('blink-red');
+        const lastShown = lastModalAtMin[tableKey];
+        if (typeof lastShown !== 'number' || (mins - lastShown) >= 15) {
+          openModal(tableKey, displayNameFor(tableKey));
+          lastModalAtMin[tableKey] = mins;
+        }
+      }
+    }
+
+    function flashRowFor(tableKey){
+      const row = managerRows[tableKey];
+      if(!row) return;
+      row.classList.remove('flash-gold');
+      void row.offsetWidth;
+      row.classList.add('flash-gold');
+      row.addEventListener('animationend', ()=> row.classList.remove('flash-gold'), { once: true });
+    }
+
+    function displayNameFor(key){ if(key==='blackjack') return 'Black Jack'; if(key==='roulette') return 'Roulette'; if(key==='ultimate') return 'Ultimate Poker'; return key; }
+
+    // ---- Calcul et rendu (BJ/RA/UTH) ----
+    function compute(prefix, {save=false}={}){
+      let totalBillets = 0, totalJetons = 0;
+      denomBillets.forEach((d,i)=>{ const qty = parseInt(document.getElementById(`${prefix}-b-${i}`)?.value || '0', 10) || 0; totalBillets += d * qty; });
+      denomJetons .forEach((d,i)=>{ const qty = parseInt(document.getElementById(`${prefix}-j-${i}`)?.value || '0', 10) || 0; totalJetons  += d * qty; });
+      const balanceComputed = totalBillets + totalJetons;
+      const nowAllZero = allZero(prefix);
+
+      // Activité locale (pour timers)
+      if(nowAllZero && !closedState[prefix]){
+        tableState[prefix].hasActivity = false;
+        lastConfirmTimes[prefix] = null;
+        lastModalAtMin[prefix]   = null;
+      }else{
+        if(!tableState[prefix].hasActivity && !closedState[prefix]){
+          tableState[prefix].hasActivity = true;
+          if(!lastConfirmTimes[prefix]){ lastConfirmTimes[prefix] = new Date(); lastModalAtMin[prefix] = null; }
+        }
+      }
+
+      // Valeur pour l'onglet
+      const resultSpan = document.getElementById(`total-balance-${prefix}`);
+      const showVal = closedState[prefix] && closedOverride[prefix]!=null ? closedOverride[prefix] : (nowAllZero ? 0 : balanceComputed);
+      if(resultSpan){
+        resultSpan.textContent = EURO.format(showVal);
+        resultSpan.hidden = false;
+        resultSpan.className = `text-2xl md:text-3xl font-extrabold ${showVal>=0 ? 'text-green-400' : 'text-red-400'}`;
+      }
+
+      // Dashboard (avec gating "activated")
+      const dropCell   = document.getElementById(`drop-${prefix}`);
+      const resultCell = document.getElementById(`result-${prefix}`);
+
+      // Drop : arrondi sans centimes si activé, sinon tiret doré
+      if(dropCell){
+        if(!activated[prefix]){
+          dropCell.textContent = '—'; dropCell.className = 'text-yellow-300 gold-dash';
+        }else{
+          dropCell.textContent = EURO0.format(Math.trunc(totalBillets));
+          dropCell.className = '';
+        }
+      }
+
+      if(resultCell){
+        if(!activated[prefix]){
+          resultCell.textContent = '—'; resultCell.className = 'text-yellow-300 gold-dash';
+        }else{
+          // Résultat dashboard = confirmé (arrondi) ; NPF uniquement si clôture avec 0
+          const conf = confirmedResult[prefix];
+          const isClosedZero = closedState[prefix] && (closedOverride[prefix]===0 || conf===0);
+          if(isClosedZero){
+            resultCell.textContent = 'NPF'; setResultColorSpan(resultCell, 'NPF');
+          }else{
+            const val = typeof conf==='number' ? conf : 0;
+            resultCell.textContent = EURO0.format(Math.trunc(val));
+            setResultColorSpan(resultCell, val);
+          }
+        }
+      }
+
+      setTimerUI(prefix, displayNameFor(prefix));
+      refreshManagerStales();
+      updateManagerTotals();
+
+      if(save){ saveTableToCloud(prefix); }
+    }
+
+    // Œil
+    function initEyes(){
+      document.querySelectorAll('.toggle-eye').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const id = btn.getAttribute('data-target');
+          const valueEl = document.getElementById(id);
+          if(!valueEl) return;
+          const isHidden = valueEl.hasAttribute('hidden');
+          if(isHidden){
+            valueEl.removeAttribute('hidden');
+            btn.querySelector('.eye-on')?.classList.remove('hidden');
+            btn.querySelector('.eye-off')?.classList.add('hidden');
+          }else{
+            valueEl.setAttribute('hidden','');
+            btn.querySelector('.eye-on')?.classList.add('hidden');
+            btn.querySelector('.eye-off')?.classList.remove('hidden');
+          }
+        });
+      });
+    }
+
+    async function performConfirm(key){
+      if(closedState[key]) return;
+      lastConfirmTimes[key] = new Date();
+
+      // Résultat confirmé (stocké séparément)
+      let totalBillets = 0, totalJetons = 0;
+      denomBillets.forEach((d,i)=>{ const qty = parseInt(document.getElementById(`${key}-b-${i}`)?.value || '0', 10) || 0; totalBillets += d * qty; });
+      denomJetons .forEach((d,i)=>{ const qty = parseInt(document.getElementById(`${key}-j-${i}`)?.value || '0', 10) || 0; totalJetons  += d * qty; });
+      confirmedResult[key] = totalBillets + totalJetons;
+
+      // Activer l'affichage dashboard
+      activated[key] = true;
+
+      // UI bouton
+      const btn = confirmButtons[key];
+      if(btn){ const txt = btn.textContent; btn.textContent = 'Confirmé'; setTimeout(()=>{ btn.textContent = txt; }, 1200); }
+
+      // Firestore
+      if(db && !applyingRemote[key]){
+        await colTables().doc(key).set({
+          confirmedResult: confirmedResult[key],
+          lastConfirmAt: firebase.firestore.FieldValue.serverTimestamp(),
+          hasActivity: true,
+          activated: true
+        }, { merge:true });
+      }
+
+      refreshManagerStales();
+      setTimerUI(key, displayNameFor(key));
+      flashRowFor(key);
+      compute(key); // MAJ dashboard immédiate
+    }
+
+    function initConfirmButtons(){
+      document.querySelectorAll('[data-confirm]').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const key = btn.getAttribute('data-confirm');
+          if(!key) return;
+          if(!tableState[key].hasActivity && !closedState[key]){
+            tableState[key].hasActivity = true;
+            lastConfirmTimes[key] = new Date();
+          }
+          performConfirm(key);
+        });
+      });
+    }
+
+    // ---------- Fermeture / Annulation ----------
+    const panelByKey = {
+      blackjack: document.getElementById('panel-blackjack'),
+      roulette : document.getElementById('panel-roulette'),
+      ultimate : document.getElementById('panel-ultimate'),
+      cash1    : document.getElementById('panel-cash1'),
+      cash2    : document.getElementById('panel-cash2'),
+      tournament:document.getElementById('panel-tournament')
+    };
+
+    function setPanelDisabled(key, disabled){
+      const panel = panelByKey[key];
+      if(!panel) return;
+      const ctrls = panel.querySelectorAll('button, input, select, textarea');
+      ctrls.forEach(el=>{
+        if(el.matches(`[data-close="${key}"]`)) return;
+        if('disabled' in el) el.disabled = disabled;
+      });
+      if(disabled){ panel.classList.add('is-closed'); }
+      else{ panel.classList.remove('is-closed'); }
+      const closeBtn = panel.querySelector(`[data-close="${key}"]`);
+      if(closeBtn){
+        if(disabled){ closeBtn.classList.add('cancel-btn'); closeBtn.textContent = 'Annuler la clôture'; }
+        else{ closeBtn.classList.remove('cancel-btn'); closeBtn.textContent = 'Clôturer'; }
+      }
+    }
+
+    async function toggleClosed(key){
+      // --- Cas spécial : TOURNOIS (pas de popup, on prend le PBJ saisi) ---
+      if(key === 'tournament'){
+        if(!closedState.tournament){
+          // Clôturer
+          tournActivated = true; // garantit l'affichage du résultat (PBJ) au dashboard
+          closedState.tournament = true;
+          closedAt.tournament = new Date();
+          setPanelDisabled('tournament', true);
+          // Firestore
+          if(db){
+            await docTourn().set({ closed:true, closedAt: firebase.firestore.FieldValue.serverTimestamp(), activated:true }, { merge:true });
+          }
+          updateTournamentLocalAndDash();
+          refreshManagerStales();
+          flashRowFor('tournament');
+        }else{
+          // Annuler la clôture
+          closedState.tournament = false;
+          closedAt.tournament = null;
+          setPanelDisabled('tournament', false);
+          if(db){
+            await docTourn().set({ closed:false, closedAt:null }, { merge:true });
+          }
+          refreshManagerStales();
+        }
+        return;
+      }
+
+      // --- Autres tables (BJ/RA/UTH/THP) ---
+      if(!closedState[key]){
+        let input = prompt('Résultat réel de la table (€) :', '0');
+        if(input===null) return;
+        let val = parseFloat(String(input).replace(',', '.'));
+        if(isNaN(val)) val = 0;
+
+        closedOverride[key] = val;
+        closedState[key] = true;
+        closedAt[key] = new Date();
+
+        // Activer affichage dashboard
+        if(['blackjack','roulette','ultimate'].includes(key)){ activated[key] = true; }
+        if(['cash1','cash2'].includes(key)){ cashActivated[key] = true; }
+
+        setPanelDisabled(key, true);
+
+        // Dashboard instantané
+        if(['blackjack','roulette','ultimate'].includes(key)){
+          const mgrRes = document.getElementById(`result-${key}`);
+          if(mgrRes){
+            if(val===0){ mgrRes.textContent = 'NPF'; mgrRes.className='text-yellow-300'; }
+            else{ mgrRes.textContent = EURO0.format(Math.trunc(val)); setResultColorSpan(mgrRes, val); }
+            flashRowFor(key);
+          }
+          setTimerUI(key, displayNameFor(key));
+          compute(key); // met à jour drop + couleurs
+          if(db){
+            await colTables().doc(key).set({
+              closed:true, closedOverride:val, closedAt: firebase.firestore.FieldValue.serverTimestamp(),
+              confirmedResult: val, activated:true
+            }, { merge:true });
+          }
+        }else{
+          // THP : le montant saisi REMPLACE le résultat calculé (panneau + dashboard)
+          const mgrRes = document.getElementById(`result-${key}`);
+          if(mgrRes){
+            if(val===0){ mgrRes.textContent = 'NPF'; mgrRes.className='text-yellow-300'; }
+            else{ mgrRes.textContent = EURO.format(val); setResultColorSpan(mgrRes, val); }
+            flashRowFor(key);
+          }
+          const disp = document.getElementById(`${key}-result-display`);
+          if(disp){ disp.textContent = EURO.format(val); disp.className = `font-extrabold ${val>=0?'text-green-400':'text-red-400'}`; }
+          refreshManagerStales(); updateManagerTotals();
+          if(db){
+            await colCash().doc(key).set({
+              closed:true, closedOverride:val, closedAt: firebase.firestore.FieldValue.serverTimestamp(),
+              activated:true
+            }, { merge:true });
+          }
+        }
+      }else{
+        // Annuler clôture
+        closedState[key] = false;
+        closedOverride[key] = null;
+        closedAt[key] = null;
+        setPanelDisabled(key, false);
+
+        if(['blackjack','roulette','ultimate'].includes(key)){ compute(key); }
+        else{ if(key==='cash1') cash1.recompute(false); if(key==='cash2') cash2.recompute(false); }
+        refreshManagerStales(); updateManagerTotals();
+
+        if(db){
+          if(['blackjack','roulette','ultimate'].includes(key)){
+            await colTables().doc(key).set({ closed:false, closedOverride:null, closedAt:null }, { merge:true });
+          }else{
+            await colCash().doc(key).set({ closed:false, closedOverride:null, closedAt:null }, { merge:true });
+          }
+        }
+      }
+    }
+    document.addEventListener('click', (e)=>{
+      const b = e.target.closest('[data-close]');
+      if(!b) return;
+      toggleClosed(b.getAttribute('data-close'));
+    });
+
+    // Rafraîchissement minute
+    setInterval(()=>{
+      ['blackjack','roulette','ultimate'].forEach(k=> setTimerUI(k, displayNameFor(k)));
+      refreshManagerStales();
+    }, 60000);
+
+    // ---------- Tournois ----------
+    const tournPBJ = document.getElementById('tournament-pbj');
+    const tournEntries = document.getElementById('tournament-entries');
+
+    function setTournamentDashboard(pbj, entries){
+      const trEl = document.getElementById('result-tournament');
+      const lab = document.getElementById('label-tourn-entries');
+      if(lab){ lab.textContent = entries ? `(${entries})` : ''; }
+      if(trEl){
+        if(!tournActivated){
+          trEl.textContent = '—'; trEl.className = 'text-yellow-300 gold-dash';
+        }else{
+          trEl.textContent = EURO.format(pbj); // non arrondi
+          trEl.className = (pbj>=0 ? 'text-green-400' : 'text-red-400');
+        }
+      }
+    }
+
+    function updateTournamentLocalAndDash(){
+      const pbj = parseFloat(tournPBJ?.value || '0') || 0;
+      const entries = parseInt(tournEntries?.value || '0',10) || 0;
+      setTournamentDashboard(pbj, entries);
+      updateManagerTotals();
+    }
+
+    async function updateTournament(){
+      const pbj = parseFloat(tournPBJ?.value || '0') || 0;
+      const entries = parseInt(tournEntries?.value || '0',10) || 0;
+
+      // Considéré comme une MAJ ⇒ active l'affichage
+      tournActivated = true;
+
+      updateTournamentLocalAndDash();
+
+      if(db && !applyingRemote.tourn){
+        await docTourn().set({ pbj, entries, activated:true }, { merge:true });
+      }
+    }
+    tournPBJ?.addEventListener('input', updateTournament);
+    tournEntries?.addEventListener('input', updateTournament);
+
+    // ---------- Utilitaires Cash ----------
+    function parseNumbersFromText(text){
+      if(!text) return [];
+      const matches = text.match(/[-+]?[0-9]*[.,]?[0-9]+/g) || [];
+      return matches.map(v=> parseFloat(v.replace(',', '.')) ).filter(n=> !isNaN(n));
+    }
+    function nowTimeStr(){ try{ return new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}catch{return'--:--:--';} }
+    function parseTimeToDateTodayOrYesterday(timeStr){
+      if(!timeStr || !/^\d{2}:\d{2}$/.test(timeStr)) return null;
+      const [hh, mm] = timeStr.split(':').map(n=>parseInt(n,10));
+      const now = new Date();
+      const start = new Date(now);
+      start.setHours(hh, mm, 0, 0);
+      if (start > now) { start.setDate(start.getDate() - 1); }
+      return start;
+    }
+    function hoursBetweenFlexible(startDate, endDate){ const ms = endDate - startDate; return ms > 0 ? (ms / 3600000) : 0; }
+    function setupBlinds(containerId, managerSpanId){
+      const cont = document.getElementById(containerId);
+      const mgrSpan = managerSpanId ? document.getElementById(managerSpanId) : null;
+      if(!cont) return { get: ()=>'', reset: ()=>{}, toggle:()=>{} };
+      cont.addEventListener('click', (e)=>{
+        const chip = e.target.closest('.chip'); if(!chip) return;
+        const wasActive = chip.classList.contains('active');
+        cont.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+        if(!wasActive){ chip.classList.add('active'); if(mgrSpan) mgrSpan.textContent = chip.dataset.value || '/'; }
+        else{ if(mgrSpan) mgrSpan.textContent = '/'; }
+      });
+      return {
+        get: ()=> (cont.querySelector('.chip.active')?.dataset.value || ''),
+        reset: ()=> { cont.querySelectorAll('.chip').forEach(c=>c.classList.remove('active')); if(mgrSpan) mgrSpan.textContent = '/'; }
+      };
+    }
+
+    const cash1 = setupCash('cash1');
+    const cash2 = setupCash('cash2');
+
+    function setupCash(table){
+      const pasteBtn   = document.getElementById(`${table}-paste`);
+      const resetMajBtn= document.getElementById(`${table}-reset-maj`);
+      const errorInp   = document.getElementById(`${table}-error`);
+      const errorEur   = document.getElementById(`${table}-error-eur`);
+      const countEl    = document.getElementById(`${table}-count`);
+      const avgPotEl   = document.getElementById(`${table}-avg-pot`);
+      const avgRakeEl  = document.getElementById(`${table}-avg-rake`);
+      const maxPotEl   = document.getElementById(`${table}-max-pot`);
+      const resDisp    = document.getElementById(`${table}-result-display`);
+      const resManager = document.getElementById(`result-${table}`);
+      const startInp   = document.getElementById(`${table}-start`);
+      const hourlyEl   = document.getElementById(`${table}-hourly`);
+      const lastEl     = document.getElementById(`${table}-last`);
+      const mgrSpanId  = table==='cash1' ? 'mgr-blinds-cash1' : 'mgr-blinds-cash2';
+      const blindsCtl  = setupBlinds(`${table}-blinds`, mgrSpanId);
+
+      let rakes = [];
+
+      function updateLastAndHourly(resultValue, fromPaste=false){
+        if(fromPaste){
+          lastPasteTimes[table] = new Date();
+          refreshManagerStales();
+        }
+        if(lastEl) lastEl.textContent = nowTimeStr();
+
+        if(hourlyEl){
+          const startDate = parseTimeToDateTodayOrYesterday(startInp?.value || '');
+          if(startDate){
+            const hrs = hoursBetweenFlexible(startDate, new Date());
+            hourlyEl.textContent = hrs>0 ? EURO.format(resultValue/hrs) : '—';
+          }else{
+            hourlyEl.textContent = '—';
+          }
+        }
+      }
+
+      function recompute(fromPaste=false){
+        const n = rakes.length;
+        const sumRake = rakes.reduce((a,b)=> a + (Number(b)||0), 0);
+        const avgRake = n ? (sumRake / n) : 0;
+        const maxRake = n ? Math.max(...rakes) : 0;
+        const avgPot  = avgRake * 25;
+        const maxPot  = maxRake * 25;
+
+        const err     = parseFloat(errorInp?.value || '0') || 0;
+        const resultComputed  = sumRake - err;
+
+        // >>> Utiliser la valeur de clôture si présente
+        const useClosed = closedState[table] && (typeof closedOverride[table] === 'number');
+        const effective = useClosed ? closedOverride[table] : resultComputed;
+
+        if(countEl)   countEl.textContent  = String(n);
+        if(avgPotEl)  avgPotEl.textContent = EURO.format(avgPot);
+        if(avgRakeEl) avgRakeEl.textContent= EURO.format(avgRake);
+        if(maxPotEl)  maxPotEl.textContent = EURO.format(maxPot);
+        if(resDisp){
+          resDisp.textContent = EURO.format(effective);
+          resDisp.className = `font-extrabold ${effective>=0 ? 'text-green-400':'text-red-400'}`;
+        }
+        if(resManager){
+          if(!cashActivated[table]){
+            resManager.textContent = '—'; resManager.className = 'text-yellow-300 gold-dash';
+          }else{
+            if(useClosed && effective===0){
+              resManager.textContent = 'NPF';
+              resManager.className = 'text-yellow-300';
+            }else{
+              resManager.textContent = EURO.format(effective); // non arrondi
+              setResultColorSpan(resManager, effective);
+            }
+          }
+        }
+        if(errorEur) errorEur.textContent = EURO.format(err);
+
+        updateLastAndHourly(effective, fromPaste);
+        updateManagerTotals();
+      }
+
+      async function doPaste(){
+        // Demande l'heure si vide
+        if(!startInp?.value){
+          const hhmm = prompt('Heure de début (hh:mm) ?','');
+          if(hhmm && /^\d{2}:\d{2}$/.test(hhmm)){ startInp.value = hhmm; }
+        }
+
+        try{
+          const text = await navigator.clipboard.readText();
+          rakes = parseNumbersFromText(text);
+          // Activation à la première MAJ
+          cashActivated[table] = true;
+          recompute(true);
+        }catch(e){
+          const text = prompt('Collez ici la liste des PRÉLÈVEMENTS (4%) :') || '';
+          rakes = parseNumbersFromText(text);
+          cashActivated[table] = true;
+          recompute(true);
+        }
+
+        // Firestore
+        if(db && !applyingRemote[table]){
+          await colCash().doc(table).set({
+            rakes, error: parseFloat(errorInp?.value||'0')||0,
+            start: startInp?.value || '', blinds: blindsCtl.get(),
+            lastPasteAt: firebase.firestore.FieldValue.serverTimestamp(),
+            activated: true
+          }, { merge:true });
+        }
+      }
+
+      async function resetMaj(){
+        rakes = [];
+        cashActivated[table] = false;
+        recompute(false);
+        if(db && !applyingRemote[table]){
+          await colCash().doc(table).set({
+            rakes:[], lastPasteAt:null, activated:false
+          }, { merge:true });
+        }
+      }
+
+      setInterval(()=>{
+        const startDate = parseTimeToDateTodayOrYesterday(startInp?.value || '');
+        if(startDate && hourlyEl){
+          const current = parseEuro(resManager?.textContent || '0');
+          const hrs = hoursBetweenFlexible(startDate, new Date());
+          hourlyEl.textContent = hrs>0 ? EURO.format(current/hrs) : '—';
+        }
+      }, 60000);
+
+      pasteBtn?.addEventListener('click', doPaste);
+      resetMajBtn?.addEventListener('click', resetMaj);
+      errorInp?.addEventListener('input', async ()=>{
+        recompute(false);
+        if(db && !applyingRemote[table]){
+          await colCash().doc(table).set({ error: parseFloat(errorInp?.value||'0')||0 }, { merge:true });
+        }
+      });
+      startInp?.addEventListener('input', async ()=>{
+        recompute(false);
+        if(db && !applyingRemote[table]){
+          await colCash().doc(table).set({ start: startInp?.value || '' }, { merge:true });
+        }
+      });
+
+      function reset(){
+        rakes = [];
+        if(errorInp) errorInp.value = 0;
+        if(errorEur) errorEur.textContent = EURO.format(0);
+        if(countEl)  countEl.textContent = '0';
+        if(avgPotEl) avgPotEl.textContent = EURO.format(0);
+        if(avgRakeEl)avgRakeEl.textContent = EURO.format(0);
+        if(maxPotEl) maxPotEl.textContent = EURO.format(0);
+        if(resDisp){ resDisp.textContent = EURO.format(0); resDisp.className = 'font-extrabold'; }
+        if(resManager){ resManager.textContent = '—'; resManager.className = 'text-yellow-300 gold-dash'; }
+        if(startInp)  startInp.value  = '';
+        if(hourlyEl)  hourlyEl.textContent = '—';
+        if(lastEl)    lastEl.textContent   = '';
+        const cont = document.getElementById(`${table}-blinds`); cont?.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+        const mgrId = table==='cash1'?'mgr-blinds-cash1':'mgr-blinds-cash2'; const mgrSpan=document.getElementById(mgrId); if(mgrSpan) mgrSpan.textContent='/';
+        lastPasteTimes[table] = null;
+        cashActivated[table] = false;
+        refreshManagerStales();
+      }
+
+      recompute(false);
+      return {
+        doPaste, reset, recompute,
+        applyRemote(data){
+          applyingRemote[table] = true;
+          try{
+            rakes = Array.isArray(data.rakes) ? data.rakes : [];
+            if(errorInp) errorInp.value = data.error ?? 0;
+            if(startInp) startInp.value = data.start || '';
+            const active = data.blinds || '';
+            const cont = document.getElementById(`${table}-blinds`);
+            cont?.querySelectorAll('.chip').forEach(c=>{
+              if(c.dataset.value===active) c.classList.add('active'); else c.classList.remove('active');
+            });
+            // état fermeture
+            if(data.closed){
+              closedState[table]=true;
+              closedOverride[table]= (typeof data.closedOverride === 'number')? data.closedOverride : 0;
+              const ts = data.closedAt?.toDate ? data.closedAt.toDate() : null;
+              closedAt[table]= ts ? new Date(ts) : new Date();
+              setPanelDisabled(table,true);
+            }else{
+              closedState[table]=false; closedOverride[table]=null; closedAt[table]=null; setPanelDisabled(table,false);
+            }
+            if(data.lastPasteAt) lastPasteTimes[table]= new Date();
+            cashActivated[table] = !!data.activated;
+            this.recompute(false);
+          }finally{
+            applyingRemote[table] = false;
+          }
+        }
+      };
+    }
+
+    // Reset (manuel & auto)
+    function showToast(msg){ const t=document.getElementById('toast'); if(!t) return; t.textContent = msg || 'Opération effectuée'; t.style.display='block'; setTimeout(()=>{ t.style.display='none'; }, 2200); }
+
+    async function resetAllCore({silent=false} = {}){
+      // Réinit inputs & états locaux
+      ['blackjack','roulette','ultimate'].forEach(prefix=>{
+        const inputs = document.querySelectorAll(`#billets-${prefix} input, #${'jetons-'+prefix} input`);
+        inputs.forEach(inp => inp.value = 0);
+        tableState[prefix].hasActivity = false;
+        lastConfirmTimes[prefix] = null;
+        lastModalAtMin[prefix]   = null;
+        closedState[prefix] = false; closedOverride[prefix]=null; closedAt[prefix]=null;
+        confirmedResult[prefix] = null;
+        activated[prefix] = false;
+        setPanelDisabled(prefix, false);
+        compute(prefix);
+        // œil fermé
+        const valueEl = document.getElementById(`total-balance-${prefix}`); if(valueEl){ valueEl.setAttribute('hidden',''); }
+        const eyeBtn = document.querySelector(`button.toggle-eye[data-target="total-balance-${prefix}"]`);
+        if(eyeBtn){ eyeBtn.querySelector('.eye-on')?.classList.add('hidden'); eyeBtn.querySelector('.eye-off')?.classList.remove('hidden'); }
+        const timer = timerBadges[prefix]; if(timer){ timer.textContent = '—'; timer.className='timer-chip'; }
+      });
+
+      // Tournoi
+      const tp = document.getElementById('tournament-pbj'); if(tp) tp.value=0;
+      const te = document.getElementById('tournament-entries'); if(te) te.value=0;
+      tournActivated = false;
+      closedState.tournament = false;
+      closedAt.tournament = null;
+      setPanelDisabled('tournament', false);
+      updateTournamentLocalAndDash();
+
+      // THP
+      ['cash1','cash2'].forEach(k=>{
+        closedState[k]=false; closedOverride[k]=null; closedAt[k]=null;
+        setPanelDisabled(k,false);
+        cashActivated[k]=false;
+      });
+      cash1.reset(); cash2.reset();
+
+      refreshManagerStales(); updateManagerTotals();
+      if(!silent) showToast('Remise à zéro effectuée');
+
+      // Firestore clear + activated=false
+      if(db){
+        await ensureDocs();
+        await Promise.all(['blackjack','roulette','ultimate'].map(p=> colTables().doc(p).set({
+          billets:Array(7).fill(0), jetons:Array(10).fill(0), hasActivity:false, lastConfirmAt:null, closed:false, closedOverride:null, closedAt:null, confirmedResult:null, activated:false
+        }, { merge:true })));
+        await colCash().doc('cash1').set({ rakes:[], error:0, start:"", blinds:"", lastPasteAt:null, closed:false, closedOverride:null, closedAt:null, activated:false }, { merge:true });
+        await colCash().doc('cash2').set({ rakes:[], error:0, start:"", blinds:"", lastPasteAt:null, closed:false, closedOverride:null, closedAt:null, activated:false }, { merge:true });
+        await docTourn().set({ pbj:0, entries:0, closed:false, closedAt:null, activated:false }, { merge:true });
+      }
+    }
+
+    function resetAll(){
+      if(!confirm('Confirmez-vous la remise à zéro ?')) return;
+      if(!confirm('Dernière confirmation : la remise à zéro va effacer toutes les saisies. Continuer ?')) return;
+      resetAllCore({silent:false});
+    }
+    document.getElementById('btn-reset')?.addEventListener('click', resetAll);
+
+    (function autoResetDaily(){
+      function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+      const KEY='lastAutoResetDay';
+      setInterval(()=>{
+        const now=new Date();
+        if(now.getHours()===14 && now.getMinutes()===0){
+          const today=ymd(now);
+          if(localStorage.getItem(KEY)!==today){
+            resetAllCore({silent:true});
+            localStorage.setItem(KEY,today);
+          }
+        }
+      }, 30000);
+    })();
+
+    // ---------- Sync temps réel ----------
+    async function initRealtime(){
+      if(!db) return;
+      await ensureDocs();
+
+      // Tables traditionnelles
+      for(const key of ['blackjack','roulette','ultimate']){
+        colTables().doc(key).onSnapshot(s=>{
+          const data = s.data(); if(!data) return;
+          applyingRemote[key] = true;
+          try{
+            (data.billets||[]).forEach((v,i)=>{ const el=document.getElementById(`${key}-b-${i}`); if(el) el.value = v; });
+            (data.jetons ||[]).forEach((v,i)=>{ const el=document.getElementById(`${key}-j-${i}`); if(el) el.value = v; });
+            tableState[key].hasActivity = !!data.hasActivity;
+            confirmedResult[key] = data.confirmedResult ?? null;
+            if(data.lastConfirmAt){
+              const d = data.lastConfirmAt.toDate ? data.lastConfirmAt.toDate() : data.lastConfirmAt;
+              lastConfirmTimes[key] = d ? new Date(d) : null;
+            }
+            activated[key] = !!data.activated;
+
+            if(data.closed){
+              closedState[key]=true;
+              closedOverride[key]= (typeof data.closedOverride === 'number')? data.closedOverride : 0;
+              const ts = data.closedAt?.toDate ? data.closedAt.toDate() : null;
+              closedAt[key]= ts ? new Date(ts) : new Date();
+              setPanelDisabled(key,true);
+            }else{
+              closedState[key]=false; closedOverride[key]=null; closedAt[key]=null; setPanelDisabled(key,false);
+            }
+            compute(key, {save:false});
+          }finally{
+            applyingRemote[key] = false;
+          }
+        });
+      }
+
+      // Cash
+      colCash().doc('cash1').onSnapshot(s=>{ const d=s.data(); if(d) cash1.applyRemote(d); });
+      colCash().doc('cash2').onSnapshot(s=>{ const d=s.data(); if(d) cash2.applyRemote(d); });
+
+      // Tournoi
+      docTourn().onSnapshot(s=>{
+        const d=s.data(); if(!d) return;
+        applyingRemote.tourn = true;
+        try{
+          const i=document.getElementById('tournament-pbj'); if(i) i.value = d.pbj ?? 0;
+          const e=document.getElementById('tournament-entries'); if(e) e.value = d.entries ?? 0;
+          tournActivated = !!d.activated;
+
+          // État de clôture + heure pour le dashboard
+          closedState.tournament = !!d.closed;
+          if(d.closedAt){
+            const ts = d.closedAt.toDate ? d.closedAt.toDate() : null;
+            closedAt.tournament = ts ? new Date(ts) : new Date();
+          }else{
+            closedAt.tournament = null;
+          }
+          setPanelDisabled('tournament', !!d.closed);
+
+          setTournamentDashboard(d.pbj ?? 0, d.entries ?? 0);
+          refreshManagerStales();
+          updateManagerTotals();
+        }finally{
+          applyingRemote.tourn = false;
+        }
+      });
+    }
+
+    // ---------- Init ----------
+    (function init(){
+      ['blackjack','roulette','ultimate'].forEach(renderCounters);
+      initEyes();
+      initConfirmButtons();
+      updateTournamentLocalAndDash();
+      updateManagerTotals();
+      refreshManagerStales();
+      ['blackjack','roulette','ultimate'].forEach(k=> setTimerUI(k, displayNameFor(k)));
+      initRealtime();
+
+      // Œil fermé par défaut au premier chargement
+      ['blackjack','roulette','ultimate'].forEach(prefix=>{
+        const valueEl = document.getElementById(`total-balance-${prefix}`); if(valueEl) valueEl.setAttribute('hidden','');
+        const eyeBtn = document.querySelector(`button.toggle-eye[data-target="total-balance-${prefix}"]`);
+        if(eyeBtn){ eyeBtn.querySelector('.eye-on')?.classList.add('hidden'); eyeBtn.querySelector('.eye-off')?.classList.remove('hidden'); }
+      });
+
+      // S’assurer qu’on reste en haut
+      scrollTopNow();
+      if (!location.hash) location.replace(location.pathname + location.search + '#manager');
+      setTimeout(scrollTopNow, 20);
+    })();
+  </script>
+</body>
+</html>
